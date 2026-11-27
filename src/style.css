@@ -28,6 +28,7 @@ body { margin: 0; min-width: 320px; min-height: 100vh; }
 .cell.hidden { background: #172235; color: #94a3b8; font-size: 1.2rem; }
 .cell.exit { box-shadow: inset 0 0 0 3px #7dd3fc; }
 .cell.selected { outline: 3px solid #facc15; }
+.cell.opponent-start { outline: 3px solid #f87171; }
 .cell.cooldown { opacity: 0.35; }
 .controls { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 button { padding: 10px 12px; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; color: #7dd3fc; background: #0b1220; cursor: pointer; }
