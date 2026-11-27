@@ -153,10 +153,11 @@ At the end of the game:
 Players must balance several competing considerations:
 
 - **Treasure:** can provide aura, but the opponent may benefit from the same position.
-- **Traps:** can cost aura, but may also affect the opponent.
+- **Traps:** can affect the opponent, but may also you too.
 - **Empty squares:** provide no aura, but preserve uncertainty about the hidden grid.
 - **Movement:** exploring can reveal information, but repeated visits may be blocked by cooldowns.
 - **Exit scans:** can help narrow down the exit's location, but consume a turn and cannot be used consecutively.
+- **Memory:** scanned tiles for the exit might need to be remembered by the player to not waste rounds scanning a tile multiple times.
 - **Timing:** leaving early may protect a lead, while exploring longer may reveal more opportunities.
 
 Players can choose whether to disclose their aura changes, creating another layer of deduction and bluffing.
@@ -192,45 +193,3 @@ The Shields mod applies tile effects in this order: grant shields from both grid
 Players may enable or disable Shields when creating a match. When the mod is disabled, Shield tiles and shield effects are unavailable, and the base game remains fully playable.
 
 The core engine should treat Shields as mod-provided content rather than a special built-in tile type.
-
----
-
-## Implementation Notes
-
-These notes identify base-game rules that should be confirmed or made explicit before they are relied upon for implementation:
-
-- **Starting conditions:** specify the starting position of each player and whether initial aura is zero.
-- **Exit attempts:** clarify precisely how a player enters or identifies the exit square when making an exit announcement.
-
-The game engine should not silently decide these questions. Keep uncertain behavior isolated until the rules are confirmed.
-
-## Existing Project and Fresh Start
-
-There is already code in this repository from previous attempts. The existing implementation is written in JavaScript, but I want to start fresh rather than continue building on its architecture.
-
-### Before making changes
-1. Inspect the entire project structure and identify the existing source code, dependencies, configuration, assets, tests, and entry points.
-2. Read `ruleset` and this `plan.md` before making implementation decisions.
-3. Identify which existing files are useful and which belong to the old implementation.
-4. Recommend a clean project structure and explain how the new implementation will fit into it.
-5. Report your findings before making destructive changes.
-
-### Fresh implementation
-- Build a new implementation around the architecture and requirements described in this plan.
-- Prefer TypeScript for the new game engine and website, unless repository constraints make another choice more appropriate.
-- Do not automatically port the old JavaScript implementation to TypeScript. Reimplement the functionality cleanly using the new architecture.
-- Do not preserve old architectural decisions merely because they already exist in the code.
-- Reuse assets, configuration, dependencies, or other resources when they are genuinely useful.
-- Preserve `ruleset` and `plan.md`. Do not rename, overwrite, or delete these documents without permission.
-- Avoid deleting old source files until the new implementation works and any potentially useful content has been accounted for.
-- Keep the repository runnable and build the new implementation in small, testable phases.
-
-### First task
-Inspect the repository and report:
-- What the current project contains.
-- Which parts can be reused.
-- Which parts should be replaced.
-- The proposed new architecture and directory structure.
-- Any setup or migration issues.
-
-Do not begin implementing the entire project immediately. Wait for approval of the proposed approach before making major structural or destructive changes.
