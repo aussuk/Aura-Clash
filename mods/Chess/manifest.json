@@ -1,0 +1,8 @@
+{
+	"id": "aura-clash.chess",
+	"name": "Chess",
+	"version": "1.0.0",
+	"apiVersion": "1",
+	"description": "Adds 4 new tiles that represent chess pieces to the game.",
+	"entry": "chess.js"
+}

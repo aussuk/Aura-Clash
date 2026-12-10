@@ -1,0 +1,5 @@
+project_id = "aura-clash"
+
+[functions.rooms]
+verify_jwt = false
+import_map = "./functions/rooms/deno.json"

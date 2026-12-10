@@ -1,0 +1,8 @@
+{
+	"id": "aura-clash.eclipse",
+	"name": "The Eclipse",
+	"version": "1.0.0",
+	"apiVersion": "1",
+	"description": "Adds 4 new tiles with special effects to the game.",
+	"entry": "eclipse.js"
+}

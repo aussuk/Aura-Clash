@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
+    "fflate": "npm:fflate@0.8.3",
+    "quickjs-emscripten": "npm:quickjs-emscripten@0.32.0"
+  },
+  "unstable": ["sloppy-imports"]
+}
