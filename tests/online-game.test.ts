@@ -10,7 +10,11 @@ import {
   resolveTilePair,
   runStateTransactions,
 } from "../src/game/modding";
-import { joinOnlineRoom, normalizeOnlineServerUrl } from "../src/game/onlineRooms";
+import {
+  createOnlineRoom,
+  joinOnlineRoom,
+  normalizeOnlineServerUrl,
+} from "../src/game/onlineRooms";
 import {
   hasMatchingRequiredPackages,
   inspectOnlinePackages,
@@ -18,6 +22,7 @@ import {
 } from "../workers/room-server/onlinePackages";
 import {
   applyOnlineTurn,
+  applyOnlineAction,
   createOnlineRegistry,
   createPlayerView,
   disposeOnlineRegistry,
@@ -78,6 +83,55 @@ async function makeOnlinePlayingState(registry: Awaited<ReturnType<typeof create
 }
 
 describe("online room game configuration", () => {
+  it("returns an exit scan result before the player ends their online turn", async () => {
+    const registry = await createOnlineRegistry([]);
+    try {
+      const state = await makeOnlinePlayingState(registry);
+      state.players[2].exit = { row: 0, col: 1 };
+      const scanned = await applyOnlineAction(
+        state,
+        1,
+        { type: "scan-exit", player: 1 },
+        registry
+      );
+      expect(scanned).toMatchObject({
+        ok: true,
+        state: {
+          activePlayer: 1,
+          actionTaken: true,
+          players: {
+            1: {
+              exitFound: true,
+              exitFoundPosition: { row: 0, col: 1 },
+            },
+          },
+        },
+      });
+
+      const ended = await applyOnlineAction(
+        scanned.state,
+        1,
+        { type: "end-turn", player: 1 },
+        registry
+      );
+      expect(ended).toMatchObject({
+        ok: true,
+        state: {
+          activePlayer: 2,
+          actionTaken: false,
+          players: {
+            1: {
+              exitFound: true,
+              exitFoundPosition: { row: 0, col: 1 },
+            },
+          },
+        },
+      });
+    } finally {
+      disposeOnlineRegistry(registry);
+    }
+  });
+
   it("applies a submitted turn and rolls back the whole batch when a later action fails", async () => {
     const registry = await createOnlineRegistry([]);
     try {
@@ -409,6 +463,43 @@ describe("online room URL validation", () => {
     expect(() => normalizeOnlineServerUrl("file:///rooms")).toThrow("HTTP or HTTPS");
     expect(() => normalizeOnlineServerUrl("https://user:pass@rooms.example.com"))
       .toThrow("cannot contain credentials");
+  });
+
+  it("sends a validated custom map size when creating an online room", async () => {
+    vi.stubEnv("VITE_SUPABASE_ANON_KEY", "test-anon-key");
+    let requestBody: Record<string, unknown> | null = null;
+    vi.stubGlobal("fetch", async (_input: RequestInfo | URL, init?: RequestInit) => {
+      requestBody = JSON.parse(String(init?.body));
+      return new Response(JSON.stringify({
+        code: "ABC234",
+        token: "host-token",
+        player: 1,
+        mods: [],
+      }));
+    });
+
+    try {
+      await createOnlineRoom(
+        "https://rooms.example.com",
+        [],
+        [],
+        { rows: 6, cols: 8 }
+      );
+      expect(requestBody).toMatchObject({
+        operation: "create",
+        rows: 6,
+        cols: 8,
+      });
+      await expect(createOnlineRoom(
+        "https://rooms.example.com",
+        [],
+        [],
+        { rows: 2, cols: 11 }
+      )).rejects.toThrow("between 3 and 10");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });
 
