@@ -2,7 +2,9 @@
 
 The browser app is a static site hosted on GitHub Pages. Supabase provides private room codes, authoritative match state, mod sharing, and realtime updates. The Edge Function validates actions and keeps each player's unrevealed board and private statuses hidden. A five-second state refresh is also used as a fallback if a realtime notification is missed.
 
-Online setup is simultaneous: each player privately edits and submits their board once, then both choose their starting squares. During play, movement, exit scans, and exit-announcement changes stay local until the active player selects **Submit turn**. The server validates the batch, ends the turn, and sends the resulting player-specific state. Pass-and-play keeps its immediate, sequential setup and turn flow.
+Online setup is simultaneous: each player privately edits and submits their board once, then both choose their starting squares. During play, movement and exit-announcement changes stay local until the active player selects **Submit turn**. Exit scans resolve immediately and reveal the result to the scanning player; they still need to submit the turn to pass control to the opponent. The server validates each action and sends player-specific state. Pass-and-play keeps its immediate, sequential setup and turn flow.
+
+Before starting a match or creating a room, choose the map's rows and columns (each can be 3–10). In an online room, the host's map size is used for both players.
 
 When a player requests move highlights, the Edge Function calculates destinations using the authoritative match state and returns them only to that player. A mod whose movement rules depend on hidden board information can indirectly reveal clues through those highlights.
 
