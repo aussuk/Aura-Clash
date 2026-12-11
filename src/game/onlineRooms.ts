@@ -1,4 +1,5 @@
 import type { Action, MatchState, PlayerId, Position } from "./engine";
+import { MIN_BOARD_DIMENSION, MAX_BOARD_DIMENSION } from "./engine";
 import type { ModMetadata } from "./modding";
 import { createClient, type RealtimeChannel } from "@supabase/supabase-js";
 import {
@@ -106,12 +107,25 @@ function requireRoomApiKey(): void {
 export async function createOnlineRoom(
   serverUrl: string,
   mods: readonly ModMetadata[],
-  packages: readonly OnlineModPackageUpload[] = []
+  packages: readonly OnlineModPackageUpload[] = [],
+  mapSize: { rows: number; cols: number } = { rows: 4, cols: 4 }
 ): Promise<OnlineRoomCredentials> {
   requireRoomApiKey();
+  if (!Number.isInteger(mapSize.rows) ||
+      !Number.isInteger(mapSize.cols) ||
+      mapSize.rows < MIN_BOARD_DIMENSION ||
+      mapSize.rows > MAX_BOARD_DIMENSION ||
+      mapSize.cols < MIN_BOARD_DIMENSION ||
+      mapSize.cols > MAX_BOARD_DIMENSION) {
+    throw new Error(
+      `Map rows and columns must be between ${MIN_BOARD_DIMENSION} and ${MAX_BOARD_DIMENSION}.`
+    );
+  }
   return postJson<OnlineRoomCredentials>(roomFunctionUrl(serverUrl), {
     operation: "create",
     mods,
+    rows: mapSize.rows,
+    cols: mapSize.cols,
     packages: packages.map(({ archiveBytes }) => ({
       archiveBase64: arrayBufferToBase64(archiveBytes),
     })),
