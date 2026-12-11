@@ -39,6 +39,17 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .start-match { display: block; margin-top: 16px; }
 .mod-options { display: grid; gap: 8px; }
 .mod-options label { display: flex; align-items: center; gap: 6px; }
+.map-size-controls { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.map-size-controls label { display: grid; gap: 6px; }
+.map-size-controls input {
+  box-sizing: border-box;
+  width: 120px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 8px;
+  color: #e6eef6;
+  background: #0b1220;
+}
 .package-inspector { margin-top: 24px; max-width: 720px; }
 .online-room { display: grid; gap: 10px; margin-top: 20px; max-width: 720px; }
 .online-room h3, .online-room p { margin: 0; }
