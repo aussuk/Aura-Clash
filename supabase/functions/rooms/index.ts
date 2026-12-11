@@ -7,10 +7,13 @@ import {
   type MatchState,
   type PlayerId,
   type Tile,
+  MIN_BOARD_DIMENSION,
+  MAX_BOARD_DIMENSION,
 } from "../../../src/game/engine.ts";
 import type { ModMetadata, ModRegistry } from "../../../src/game/modding.ts";
 import {
   applyOnlineTurn,
+  applyOnlineAction,
   createOnlineRegistry,
   createPlayerView,
   disposeOnlineRegistry,
@@ -48,6 +51,8 @@ type RoomRequest = {
   action?: unknown;
   actions?: unknown;
   requestId?: unknown;
+  rows?: unknown;
+  cols?: unknown;
 };
 
 const ROOM_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -265,6 +270,21 @@ async function notifyPlayers(room: RoomRow, revision: number): Promise<void> {
 }
 
 async function createRoom(body: RoomRequest): Promise<Response> {
+  const rows = body.rows ?? 4;
+  const cols = body.cols ?? 4;
+  if (typeof rows !== "number" ||
+      typeof cols !== "number" ||
+      !Number.isInteger(rows) ||
+      !Number.isInteger(cols) ||
+      rows < MIN_BOARD_DIMENSION ||
+      rows > MAX_BOARD_DIMENSION ||
+      cols < MIN_BOARD_DIMENSION ||
+      cols > MAX_BOARD_DIMENSION) {
+    return errorResponse(
+      `Map rows and columns must be between ${MIN_BOARD_DIMENSION} and ${MAX_BOARD_DIMENSION}.`,
+      400
+    );
+  }
   const uploadedMods = await inspectOnlinePackages(body.packages ?? []);
   verifyPackageSelection(body.mods ?? [], uploadedMods);
   const registry = await createOnlineRegistry(body.mods ?? [], uploadedMods);
@@ -272,7 +292,7 @@ async function createRoom(body: RoomRequest): Promise<Response> {
   let initialState: MatchState;
   try {
     selectedMods = registry.mods.map(mod => ({ ...mod }));
-    initialState = createMatch(4, 4, registry);
+    initialState = createMatch(rows, cols, registry);
   } finally {
     disposeOnlineRegistry(registry);
   }
@@ -428,15 +448,9 @@ async function applyRoomAction(
           registry
         );
       }
-      if (room.state.phase === "playing") {
-        return {
-          ok: false as const,
-          state: room.state,
-          reason: "Submit gameplay actions together with End Turn.",
-        };
-      }
-      return await applyAction(
+      return await applyOnlineAction(
         room.state,
+        player,
         submittedActions[0] as Action,
         registry
       );
