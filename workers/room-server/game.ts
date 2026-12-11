@@ -144,6 +144,27 @@ export async function applyOnlineTurn(
   return { ok: true, state: candidate, message: "Turn submitted." };
 }
 
+export async function applyOnlineAction(
+  state: MatchState,
+  player: PlayerId,
+  action: Action,
+  registry: ModRegistry
+): Promise<EngineResult> {
+  if (action.player !== player) {
+    return { ok: false, state, reason: "You cannot act for the other player." };
+  }
+  if (state.phase === "playing" &&
+      action.type !== "scan-exit" &&
+      action.type !== "end-turn") {
+    return {
+      ok: false,
+      state,
+      reason: "Submit gameplay actions together with End Turn.",
+    };
+  }
+  return await applyAction(state, action, registry);
+}
+
 export function createPlayerView(
   state: MatchState,
   player: PlayerId,
