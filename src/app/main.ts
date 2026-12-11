@@ -4,6 +4,8 @@ import {
   createMatch,
   getValidMovePositions,
   withinOneTile,
+  MIN_BOARD_DIMENSION,
+  MAX_BOARD_DIMENSION,
   type Action,
   type MatchState,
   type Position,
@@ -45,6 +47,8 @@ import {
 const root = document.querySelector<HTMLDivElement>("#root")!;
 let registry = createModRegistry();
 let state = createMatch(4, 4, registry);
+let mapRows = 4;
+let mapCols = 4;
 let handoffTarget: 1 | 2 | null = null;
 type OnlineSession = {
   player: PlayerId;
@@ -240,8 +244,14 @@ async function send(action: Action) {
         await submitOnlineTurn();
         return;
       }
+      if (action.type === "scan-exit") {
+        if (onlineTurnActions.length > 0) {
+          onlineError = "Submit or clear your queued announcement before scanning.";
+          render();
+          return;
+        }
+      }
       if (action.type === "move" ||
-          action.type === "scan-exit" ||
           action.type === "toggle-exit-announcement") {
         queueOnlineTurnAction(action);
         return;
@@ -389,10 +399,8 @@ async function toggleMoveHighlights(player: PlayerId) {
 
 async function submitOnlineTurn() {
   if (!onlineSession || onlineSession.pending) return;
-  const hasPrimary = onlineTurnActions.some(
-    action => action.type === "move" || action.type === "scan-exit"
-  );
-  if (!hasPrimary) return;
+  const hasQueuedActions = onlineTurnActions.length > 0;
+  if (!hasQueuedActions && !state.actionTaken) return;
   if (!onlineSession.connection) {
     onlineError = "The room connection is not open.";
     render();
@@ -403,7 +411,14 @@ async function submitOnlineTurn() {
   onlineError = "";
   render();
   try {
-    await onlineSession.connection.sendTurn(onlineTurnActions);
+    if (hasQueuedActions) {
+      await onlineSession.connection.sendTurn(onlineTurnActions);
+    } else {
+      await onlineSession.connection.sendAction({
+        type: "end-turn",
+        player: onlineSession.player,
+      });
+    }
   } catch (error) {
     onlineSession.pending = false;
     onlineError = error instanceof Error ? error.message : String(error);
@@ -504,6 +519,8 @@ async function connectSession(session: OnlineSession): Promise<void> {
       message => {
         if (onlineSession !== session || session.connectionAttempt !== attempt) return;
         if (message.type === "state") {
+          mapRows = message.state.config.rows;
+          mapCols = message.state.config.cols;
           if (message.state.phase !== "setup" ||
               message.state.setupReady[session.player]) {
             onlineSetupDraft = null;
@@ -579,8 +596,27 @@ function endOnlineSession() {
   handoffTarget = null;
   selectingExit = false;
   registry = createModRegistry();
-  state = createMatch(4, 4, registry);
+  state = createMatch(mapRows, mapCols, registry);
   render();
+}
+
+function readMapSize(
+  rowsInput: HTMLInputElement,
+  colsInput: HTMLInputElement
+): { rows: number; cols: number } {
+  const rows = rowsInput.valueAsNumber;
+  const cols = colsInput.valueAsNumber;
+  if (!Number.isInteger(rows) ||
+      !Number.isInteger(cols) ||
+      rows < MIN_BOARD_DIMENSION ||
+      rows > MAX_BOARD_DIMENSION ||
+      cols < MIN_BOARD_DIMENSION ||
+      cols > MAX_BOARD_DIMENSION) {
+    throw new Error(
+      `Map rows and columns must be whole numbers between ${MIN_BOARD_DIMENSION} and ${MAX_BOARD_DIMENSION}.`
+    );
+  }
+  return { rows, cols };
 }
 
 function renderMatchConfig() {
@@ -732,6 +768,30 @@ function renderMatchConfig() {
     }
     panel.appendChild(manager);
   }
+  const mapSizeControls = document.createElement("div");
+  mapSizeControls.className = "map-size-controls";
+  const rowsLabel = document.createElement("label");
+  rowsLabel.textContent = "Map rows (3–10)";
+  const rowsInput = document.createElement("input");
+  rowsInput.type = "number";
+  rowsInput.required = true;
+  rowsInput.min = String(MIN_BOARD_DIMENSION);
+  rowsInput.max = String(MAX_BOARD_DIMENSION);
+  rowsInput.step = "1";
+  rowsInput.value = String(mapRows);
+  rowsLabel.appendChild(rowsInput);
+  const colsLabel = document.createElement("label");
+  colsLabel.textContent = "Map columns (3–10)";
+  const colsInput = document.createElement("input");
+  colsInput.type = "number";
+  colsInput.required = true;
+  colsInput.min = String(MIN_BOARD_DIMENSION);
+  colsInput.max = String(MAX_BOARD_DIMENSION);
+  colsInput.step = "1";
+  colsInput.value = String(mapCols);
+  colsLabel.appendChild(colsInput);
+  mapSizeControls.append(rowsLabel, colsLabel);
+  panel.appendChild(mapSizeControls);
 
   const start = document.createElement("button");
   start.className = "start-match";
@@ -742,7 +802,8 @@ function renderMatchConfig() {
         availableMods.filter(mod => selectedModIds.has(mod.id))
       );
       clearMoveHighlights();
-      state = createMatch(4, 4, registry);
+      ({ rows: mapRows, cols: mapCols } = readMapSize(rowsInput, colsInput));
+      state = createMatch(mapRows, mapCols, registry);
       configured = true;
       render();
     } catch (error) {
@@ -774,12 +835,16 @@ function renderMatchConfig() {
     try {
       const serverUrl = normalizeOnlineServerUrl(serverInput.value);
       localStorage.setItem("aura-clash.supabase-url", serverUrl);
+      const mapSize = readMapSize(rowsInput, colsInput);
+      mapRows = mapSize.rows;
+      mapCols = mapSize.cols;
       const mods = availableMods.filter(mod => selectedModIds.has(mod.id));
       const nextRegistry = createModRegistry(mods);
       const credentials = await createOnlineRoom(
         serverUrl,
         nextRegistry.mods,
-        getOnlinePackageUploads(mods)
+        getOnlinePackageUploads(mods),
+        mapSize
       );
       await enterOnlineRoom(serverUrl, credentials, mods);
     } catch (error) {
@@ -1227,7 +1292,7 @@ function renderPlaying() {
     queued.className = "muted";
     queued.textContent = hasQueuedPrimaryAction
       ? "Your action is queued locally. Submit your turn to resolve it and sync with the opponent."
-      : "Your announcement change is queued locally. You can still choose a move or scan.";
+    : "Your announcement change is queued locally. Submit it before scanning or making a move.";
     panel.appendChild(queued);
   }
   if (onlineError) {
@@ -1251,7 +1316,7 @@ function renderPlaying() {
   controls.className = "controls";
   const scan = document.createElement("button");
   scan.textContent = "Scan exit";
-  scan.disabled = state.actionTaken || hasQueuedPrimaryAction ||
+  scan.disabled = state.actionTaken || onlineTurnActions.length > 0 ||
     (onlineSession !== null && (!onlineSession.connected || onlineSession.pending));
   scan.onclick = () => send({ type: "scan-exit", player });
   controls.appendChild(scan);
@@ -1281,7 +1346,9 @@ function renderPlaying() {
 
   const end = document.createElement("button");
   end.textContent = onlineSession ? "Submit turn" : "End turn";
-  end.disabled = !(onlineSession ? hasQueuedPrimaryAction : state.actionTaken) ||
+  end.disabled = !(onlineSession
+    ? onlineTurnActions.length > 0 || state.actionTaken
+    : state.actionTaken) ||
     (onlineSession !== null && (!onlineSession.connected || onlineSession.pending));
   end.onclick = () => send({ type: "end-turn", player });
   controls.appendChild(end);
