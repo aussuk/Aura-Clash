@@ -13,6 +13,8 @@ export type { TileType } from "./modding.ts";
 export type PlayerId = 1 | 2;
 export type Position = { row: number; col: number };
 export type Tile = { type: TileType };
+export const MIN_BOARD_DIMENSION = 3;
+export const MAX_BOARD_DIMENSION = 10;
 
 export type PlayerState = {
   grid: Tile[][];
